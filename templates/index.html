@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Image Similarity (OpenCLIP)</title>
+    <style>
+      body { font-family: -apple-system, system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif; margin: 2rem; }
+      .card { max-width: 720px; padding: 1.25rem; border: 1px solid #e5e7eb; border-radius: 8px; }
+      .row { display: flex; gap: 1rem; align-items: center; }
+      label { font-weight: 600; }
+      input[type="file"] { display: block; margin: 0.5rem 0 1rem; }
+      button { background: #111827; color: white; border: none; padding: 0.6rem 1rem; border-radius: 6px; cursor: pointer; }
+      button:disabled { opacity: 0.5; }
+      code { background: #f3f4f6; padding: 0.1rem 0.3rem; border-radius: 4px; }
+      .meta { color: #4b5563; font-size: 0.9rem; margin-bottom: 1rem; }
+      .result { margin-top: 1rem; padding: 0.75rem; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h2>Image Similarity (OpenCLIP)</h2>
+      <div class="meta">
+        Model: <code>{{ model_name }}</code> ({{ pretrained }}) · Device: <code>{{ device }}</code> · Image size: {{ image_size }}
+      </div>
+      <form id="form" enctype="multipart/form-data">
+        <div class="row">
+          <div style="flex:1">
+            <label for="file1">Image 1</label>
+            <input id="file1" name="file1" type="file" accept="image/*" required />
+          </div>
+          <div style="flex:1">
+            <label for="file2">Image 2</label>
+            <input id="file2" name="file2" type="file" accept="image/*" required />
+          </div>
+        </div>
+        <div style="margin: 0.5rem 0 1rem">
+          <label for="num_crops">Crops (optional)</label>
+          <input id="num_crops" name="num_crops" type="number" min="1" max="10" placeholder="default 10 (TenCrop)" style="width: 220px;" />
+        </div>
+        <button id="submit" type="submit">Compute similarity</button>
+      </form>
+
+      <div id="output" class="result" style="display:none"></div>
+    </div>
+
+    <script>
+      const form = document.getElementById('form');
+      const output = document.getElementById('output');
+      const submit = document.getElementById('submit');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        output.style.display = 'none';
+        submit.disabled = true;
+        submit.textContent = 'Working...';
+        try {
+          const data = new FormData(form);
+          const res = await fetch('/similarity', { method: 'POST', body: data });
+          const json = await res.json();
+          if (!res.ok) throw new Error(json.error || 'Request failed');
+          output.innerHTML = `
+            <div><strong>Similarity:</strong> ${json.similarity.toFixed(4)} (${json.label})</div>
+            <div><strong>Model:</strong> <code>${json.model}</code> (${json.pretrained})</div>
+            <div><strong>Device:</strong> <code>${json.device}</code> · <strong>Crops:</strong> ${json.crops || 10}</div>
+          `;
+          output.style.display = 'block';
+        } catch (err) {
+          output.textContent = 'Error: ' + (err?.message || err);
+          output.style.display = 'block';
+        } finally {
+          submit.disabled = false;
+          submit.textContent = 'Compute similarity';
+        }
+      });
+    </script>
+  </body>
+  </html>
+
